@@ -107,6 +107,9 @@ class ADDC(ADComputer):
         except:
             logging.debug('No AAAA records found')
 
+        if self.ad.ldap_proxy:
+            ip = self.ad.dcs()[0]
+            
         if not ip:
             logging.error('Failed to resolve LDAP server IP')
             return False
@@ -632,7 +635,7 @@ Active Directory data and cache
 """
 class AD(object):
 
-    def __init__(self, domain=None, auth=None, nameserver=None, dns_tcp=False, dns_timeout=3.0, use_ldaps=False):
+    def __init__(self, domain=None, auth=None, nameserver=None, dns_tcp=False, dns_timeout=3.0, use_ldaps=False, ldap_proxy=False):
         self.domain = domain
         # Object of type ADDomain, added later
         self.domain_object = None
@@ -651,6 +654,7 @@ class AD(object):
         self.groups_dnmap = {} # Group mapping from gid to DN
         self.computers = {}
         self.users = {} # Users by DN
+        self.ldap_proxy = ldap_proxy
 
         # Create a resolver object
         self.dnsresolver = resolver.Resolver()
@@ -731,6 +735,9 @@ class AD(object):
         pass
 
     def dns_resolve(self, domain=None, options=None):
+        if self.ldap_proxy:
+            logging.debug('Using LDAP SOCKS proxy, skipping all DNS requests...')
+            return True
         logging.debug('Querying domain controller information from DNS')
 
         basequery = '_ldap._tcp.pdc._msdcs'

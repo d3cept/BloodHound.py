@@ -71,6 +71,7 @@ class ADAuthentication(object):
         self.userdomain_kdc = self.domain
         self.auth_method = auth_method
         self.ldap_channel_binding = ldap_channel_binding
+        ADAuthentication.conn = None
 
         # Kerberos
         self.tgt = None
@@ -134,6 +135,8 @@ class ADAuthentication(object):
         else:
             ldappass = self.password
         ldaplogin = '%s\\%s' % (self.userdomain, self.username)
+        if ADAuthentication.conn is not None:
+            return ADAuthentication.conn
 
         bound = False
         if self.tgt is not None and self.auth_method in ('kerberos', 'auto'):
@@ -177,6 +180,7 @@ class ADAuthentication(object):
             else:
                 logging.error('Failure to authenticate with LDAP! Error %s : Code: %s' % (result['message'], result['result']))
                 raise CollectionException('Could not authenticate to LDAP. Check your credentials and LDAP server requirements.')
+        ADAuthentication.conn = conn
         return conn
 
     def ldap_kerberos(self, connection, hostname):

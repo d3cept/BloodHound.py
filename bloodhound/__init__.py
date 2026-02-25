@@ -210,6 +210,14 @@ def main():
                         default='auto',
                         action='store',
                         help='Authentication methods. Force Kerberos or NTLM only or use auto for Kerberos with NTLM fallback')
+    proxyhelp = 'Connect through LDAP relay SOCKS proxy (specify when using proxychains).\n' \
+                'Will disable DNS requests and will use specified -dc for LDAP queries (can be an IP address).\n' \
+                'Only the DCOnly collection method will work through an LDAP proxy.'
+    prxopts = parser.add_argument_group('proxy options', description='Specify proxy options')
+    auopts.add_argument('--proxy',
+                        action='store_true',
+                        dest='ldap_proxy',
+                        help='Query through LDAP relay SOCKS proxy (specify when using proxychains)')
     coopts = parser.add_argument_group('collection options')
     coopts.add_argument('-ns',
                         '--nameserver',
@@ -291,6 +299,13 @@ def main():
     elif args.aesKey is not None and args.username is not None:
         logging.debug('Authentication: Kerberos AES')
         auth = ADAuthentication(username=args.username, domain=args.domain, aeskey=args.aesKey, auth_method=args.auth_method, ldap_channel_binding=args.ldap_channel_binding)
+    elif args.ldap_proxy and args.username is not None:
+        if args.kerberos:
+            logging.error('Kerberos relay for LDAP SOCKS proxy is currently unsupported!')
+            sys.exit(1)
+        logging.debug('Authentication: LDAP Proxy')
+        auth = ADAuthentication(username=args.username, password=args.password, domain=args.domain, auth_method=args.auth_method, ldap_channel_binding=False)
+        
     else:
         if not args.kerberos:
             parser.print_help()
@@ -303,7 +318,7 @@ def main():
             args.auth_method = 'kerberos'
             auth = ADAuthentication(username=args.username, password=args.password, domain=args.domain, auth_method=args.auth_method, ldap_channel_binding=args.ldap_channel_binding)
 
-    ad = AD(auth=auth, domain=args.domain, nameserver=args.nameserver, dns_tcp=args.dns_tcp, dns_timeout=args.dns_timeout, use_ldaps=args.use_ldaps)
+    ad = AD(auth=auth, domain=args.domain, nameserver=args.nameserver, dns_tcp=args.dns_tcp, dns_timeout=args.dns_timeout, use_ldaps=args.use_ldaps, ldap_proxy=args.ldap_proxy)
     # Resolve collection methods
     collect = resolve_collection_methods(args.collectionmethod)
     if not collect:
@@ -315,7 +330,7 @@ def main():
 
     # Override the detected DC / GC if specified
     if args.domain_controller:
-        if re.match(r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}', args.domain_controller):
+        if re.match(r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}', args.domain_controller) and not args.ldap_proxy:
             logging.error('The specified domain controller %s looks like an IP address, but requires a hostname (FQDN).\n'\
                           'Use the -ns flag to specify a DNS server IP if the hostname does not resolve on your default nameserver.',
                           args.domain_controller)
